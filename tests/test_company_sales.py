@@ -1,9 +1,11 @@
 """Exercise the company importer and the Streamlit page using a temporary database."""
 
 import csv
+import sqlite3
 import subprocess
 import sys
-from datetime import date
+from contextlib import closing
+from datetime import UTC, date, datetime
 from pathlib import Path
 from shutil import copyfile
 
@@ -82,6 +84,31 @@ def test_all_invalid_reimport_keeps_dashboard_snapshot(company_db):
     with pytest.raises(ValueError, match="No valid records"):
         importer.run_pipeline()
     assert analytics.read_sales(company_db).net_cents.sum() == 16_389
+
+
+def test_last_successful_import_matches_snapshot(company_db):
+    query = """
+        SELECT imported_at_utc, input_rows, accepted_rows, duplicate_rows, rejected_rows, review_rows
+        FROM company_last_import
+    """
+    header, *records = FIXTURE.read_text(encoding="utf-8").splitlines()
+    with closing(sqlite3.connect(company_db)) as db:
+        first, = db.execute(query)
+        assert datetime.fromisoformat(first[0]).tzinfo == UTC
+        assert first[1:] == (5, 3, 1, 1, 3)
+
+        importer.INPUT_FILE.write_text(f"{header}\n{records[0]}\n", encoding="utf-8")
+        started = datetime.now(UTC)
+        importer.run_pipeline()
+        latest, = db.execute(query)
+        assert started <= datetime.fromisoformat(latest[0]) <= datetime.now(UTC)
+        assert latest[1:] == (1, 1, 0, 0, 1)
+
+        importer.INPUT_FILE.write_text(f"{header}\n{records[-1]}\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="No valid records"):
+            importer.run_pipeline()
+        assert db.execute(query).fetchall() == [latest]
+        assert db.execute("SELECT Sale_ID FROM company_sales").fetchall() == [("FIX-01",)]
 
 
 def test_rejection_report_uses_original_record_numbers(company_db):

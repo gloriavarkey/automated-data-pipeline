@@ -3,7 +3,7 @@ import csv
 import logging
 import sqlite3
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
@@ -263,8 +263,8 @@ def write_report(path, rows, columns):
         writer.writerows(rows)
 
 
-def save_database(rows):
-    """Replace the company snapshot atomically."""
+def save_database(rows, *, input_rows, duplicate_rows, rejected_rows, review_rows):
+    """Commit the company snapshot and its import summary together."""
     columns = SOURCE_COLUMNS + list(EXTRA_COLUMNS)
 
     definitions = [
@@ -290,6 +290,24 @@ def save_database(rows):
             f"VALUES ({placeholders})",
             [tuple(row[column] for column in columns) for row in rows],
         )
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS company_last_import (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                imported_at_utc TEXT NOT NULL,
+                input_rows INTEGER NOT NULL,
+                accepted_rows INTEGER NOT NULL,
+                duplicate_rows INTEGER NOT NULL,
+                rejected_rows INTEGER NOT NULL,
+                review_rows INTEGER NOT NULL
+            )
+        """)
+        connection.execute("""
+            INSERT OR REPLACE INTO company_last_import
+                (id, imported_at_utc, input_rows, accepted_rows, duplicate_rows,
+                 rejected_rows, review_rows)
+            VALUES (1, ?, ?, ?, ?, ?, ?)
+        """, (datetime.now(UTC).isoformat(), input_rows, len(rows), duplicate_rows,
+              rejected_rows, review_rows))
 
 
 def run_pipeline(input_file=None):
@@ -319,7 +337,10 @@ def run_pipeline(input_file=None):
     if not accepted:
         raise ValueError("No valid records. Company database was not updated.")
 
-    save_database(accepted)
+    save_database(
+        accepted, input_rows=len(rows), duplicate_rows=duplicates,
+        rejected_rows=len(rejected), review_rows=len(review_rows),
+    )
 
     logger.info("Accepted records saved: %s", len(accepted))
     logger.info(
