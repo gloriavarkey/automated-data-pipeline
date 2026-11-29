@@ -176,6 +176,30 @@ def test_monthly_totals_include_an_empty_month(company_db):
     ]
 
 
+def test_page_displays_last_import_time_on_reload(company_db):
+    app = AppTest.from_file(str(PAGE), default_timeout=20).run()
+    with closing(sqlite3.connect(company_db)) as db:
+        db.execute("UPDATE company_last_import SET imported_at_utc = ? WHERE id = 1",
+                   ("2026-11-29T09:05:12.123456+00:00",))
+        db.commit()
+    app.sidebar.button[0].click().run()
+    assert not app.exception
+    assert "Last successful import · 2026-11-29 09:05:12 UTC" in [
+        caption.value for caption in app.caption
+    ]
+
+
+def test_page_handles_legacy_database_without_last_import_time(company_db):
+    with closing(sqlite3.connect(company_db)) as db:
+        db.execute("DROP TABLE company_last_import")
+        db.commit()
+    app = AppTest.from_file(str(PAGE), default_timeout=20).run()
+    assert metrics(app)["Net sales"] == "€163.89"
+    assert "Last successful import time unavailable for this database." in [
+        caption.value for caption in app.caption
+    ]
+
+
 def test_warning_drilldown_preserves_the_recorded_amount(company_db):
     app = AppTest.from_file(str(PAGE), default_timeout=20).run()
     visible = metrics(app)

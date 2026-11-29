@@ -18,8 +18,8 @@ MONEY_LABELS = {
 }
 
 
-def read_sales(database):
-    """Open the database read-only so a missing import cannot create an empty DB."""
+def read_snapshot(database):
+    """Read sales and their last successful import time in one read-only transaction."""
     uri = database.resolve().as_uri() + "?mode=ro"
     query = """
         SELECT Sale_ID AS sale_id, normalized_date AS order_date,
@@ -33,8 +33,22 @@ def read_sales(database):
           FROM company_sales
          ORDER BY normalized_date, Sale_ID
     """
-    with closing(sqlite3.connect(uri, uri=True)) as connection:
-        return pd.read_sql_query(query, connection, parse_dates=["order_date"])
+    with closing(sqlite3.connect(uri, uri=True, autocommit=False)) as connection:
+        sales = pd.read_sql_query(query, connection, parse_dates=["order_date"])
+        has_summary = connection.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'company_last_import'"
+        ).fetchone()
+        if not has_summary:
+            return sales, None
+        row = connection.execute(
+            "SELECT datetime(imported_at_utc) FROM company_last_import WHERE id = 1"
+        ).fetchone()
+        return sales, row[0] if row else None
+
+
+def read_sales(database):
+    sales, _ = read_snapshot(database)
+    return sales
 
 
 def euro(cents):

@@ -148,10 +148,14 @@ def main():
         st.code("python company_pipeline.py", language="powershell")
         return
     try:
-        sales = analytics.read_sales(analytics.DATABASE_FILE)
+        sales, imported_at = analytics.read_snapshot(analytics.DATABASE_FILE)
     except (sqlite3.Error, pd.errors.DatabaseError) as exc:
         st.error(f"Could not read the company sales table. Run the company pipeline and reload. {exc}")
         return
+    if imported_at:
+        st.caption(f"Last successful import · {imported_at} UTC")
+    else:
+        st.caption("Last successful import time unavailable for this database.")
     if sales.empty:
         st.info("The company database contains no accepted sales.")
         return
