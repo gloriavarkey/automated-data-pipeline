@@ -40,3 +40,19 @@ jobs:
 
       - name: Run pipeline with sample data
         run: python pipeline.py
+
+      - name: Import the company sales fixture
+        run: python company_pipeline.py --input tests/fixtures/company_dashboard.tsv
+
+      - name: Verify imported company sales
+        shell: python
+        run: |
+          import sqlite3
+
+          with sqlite3.connect("file:data/processed/company/company_sales.db?mode=ro", uri=True) as db:
+              sales, net_cents = db.execute(
+                  "SELECT COUNT(*), SUM(net_cents) FROM company_sales"
+              ).fetchone()
+          print(f"Company fixture produced {sales} sales with {net_cents} net cents.")
+          if (sales, net_cents) != (3, 16_389):
+              raise SystemExit("Expected 3 accepted sales and 16389 net cents.")
