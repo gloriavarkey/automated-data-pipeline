@@ -65,6 +65,12 @@ Open http://localhost:8501 if the browser does not open automatically. Choose
 select **Gross sales mismatch** to inspect its €91.74 recorded gross amount
 and the €91.77 calculated from quantity and unit price.
 
+Choose **Discount Simulator** in the sidebar to price three synthetic jobs.
+Try the emergency exit signs at 10% and 20% off, then find the first whole-percent
+discount that takes gross profit below zero. Expand **Compare with the recorded sale**
+to see how the importer handles a one-cent difference. The simulator reads its
+examples from `data/examples/discount_quotes.csv` and runs without a database.
+
 To choose a company export for one run, pass its path with `--input`. Relative
 paths start in your current directory. A successful import refreshes the usual
 company database and reports. The scheduled run uses `data/private/company_sales.csv`.

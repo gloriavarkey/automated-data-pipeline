@@ -60,6 +60,11 @@ def cents(value):
     )
 
 
+def discounted_amount(gross_euros, discount_percent):
+    """Apply the discount to the full line amount before rounding to cents."""
+    return gross_euros * (Decimal(1) - discount_percent / Decimal(100))
+
+
 def normalize_date(value):
     """Accept the two explicit date formats used in the company export."""
     for date_format in ("%Y-%m-%d", "%d/%m/%Y"):
@@ -209,10 +214,7 @@ def clean_company_sales(rows):
 
         expected_gross_amount = values["Quantity"] * values["Unit_Price_EUR"]
         expected_gross = cents(expected_gross_amount)
-        expected_net = cents(
-            expected_gross_amount
-            * (Decimal("1") - values["Discount_Percent"] / 100)
-        )
+        expected_net = cents(discounted_amount(expected_gross_amount, values["Discount_Percent"]))
 
         if gross != expected_gross:
             warnings.append(

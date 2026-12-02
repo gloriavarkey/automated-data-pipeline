@@ -1,0 +1,4 @@
+Sale_ID,Order_Date,Customer,Customer_ID,City,Sales_Rep,Department,Product_or_Service,Quantity,Unit_Price_EUR,Unit_Cost_EUR,Discount_Percent,Gross_Sales_EUR,Net_Sales_EUR,Payment_Status,Amount_Paid_EUR,Sales_Channel,Project_Reference,Warranty_Months,Notes
+DEMO-SIGN,2026-11-23,Demo Facilities,DEMO-C1,Vilnius,Demo team,Firefighting,Emergency exit signs,5,42.39,22.53,10,211.95,190.75,Pending,0.00,Website,DEMO-P1,12,Synthetic half-cent example
+DEMO-PIPE,2026-11-23,Demo Workshop,DEMO-C2,Kaunas,Demo team,Plumbing,Copper pipe (per metre),7.5,12.40,8.10,10,93.00,83.70,Pending,0.00,Phone,DEMO-P2,12,Synthetic fractional quantity
+DEMO-SHELF,2026-11-23,Demo Interiors,DEMO-C3,Alytus,Demo team,Woodwork,Oak shelves,2,110.00,66.00,10,220.00,198.00,Pending,0.00,Email,DEMO-P3,12,Synthetic break-even example
