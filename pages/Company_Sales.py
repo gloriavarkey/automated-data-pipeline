@@ -14,19 +14,22 @@ FIELD_LABELS = {
     "product": "Product or service", "payment_status": "Payment status",
     "city": "City", "sales_rep": "Sales representative", "sales_count": "Sales",
 }
+TABLE_MONEY_LABELS = {
+    **analytics.MONEY_LABELS, "gross_cents": "Gross sales", "discount_cents": "Recorded discount",
+}
 
 
 def show_table(frame, columns):
     """Display sortable numbers in euros after all cents have been added."""
     table = frame.loc[:, columns].copy()
     formats = {}
-    for field, label in analytics.MONEY_LABELS.items():
+    for field, label in TABLE_MONEY_LABELS.items():
         if field in table:
             table[field] = table[field] / 100
             formats[label] = st.column_config.NumberColumn(format="€%.2f")
     if "order_date" in table:
         table["order_date"] = table["order_date"].dt.strftime("%Y-%m-%d")
-    table = table.rename(columns={**FIELD_LABELS, **analytics.MONEY_LABELS})
+    table = table.rename(columns={**FIELD_LABELS, **TABLE_MONEY_LABELS})
     st.dataframe(table, hide_index=True, column_config=formats)
     return table
 
@@ -75,6 +78,10 @@ def overview(sales, start, end):
         chart.update_xaxes(tickprefix="€", rangemode="tozero")
         chart.update_layout(height=280, margin=dict(l=0, r=8, t=8, b=0))
         st.plotly_chart(chart, key="company_department_chart")
+
+    st.subheader("Discounts by department")
+    discounts = analytics.discounts_by_department(sales)
+    show_table(discounts, ["department", "gross_cents", "net_cents", "discount_cents"])
 
     st.subheader("Top products and services by net sales")
     products = analytics.group_totals(sales, "product").head(10)

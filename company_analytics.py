@@ -28,7 +28,7 @@ def read_snapshot(database):
                Customer_ID AS customer_id, TRIM(Customer) AS customer,
                COALESCE(NULLIF(TRIM(City), ''), 'Unknown') AS city,
                COALESCE(NULLIF(TRIM(Sales_Rep), ''), 'Unknown') AS sales_rep,
-               net_cents, cost_cents, profit_cents, paid_cents, outstanding_cents,
+               gross_cents, net_cents, cost_cents, profit_cents, paid_cents, outstanding_cents,
                COALESCE(quality_warnings, '') AS quality_warnings
           FROM company_sales
          ORDER BY normalized_date, Sale_ID
@@ -73,6 +73,13 @@ def monthly_net_sales(sales, start, end):
     totals = sales.groupby(month)["net_cents"].sum().reindex(months, fill_value=0)
     totals.index = totals.index.to_timestamp()
     return totals
+
+
+def discounts_by_department(sales):
+    """Compare recorded gross and net sales in integer cents."""
+    totals = sales.groupby("department", as_index=False)[["gross_cents", "net_cents"]].sum()
+    totals["discount_cents"] = totals["gross_cents"] - totals["net_cents"]
+    return totals.sort_values("discount_cents", ascending=False, kind="stable")
 
 
 WARNING_LABELS = {

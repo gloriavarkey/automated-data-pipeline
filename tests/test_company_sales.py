@@ -176,6 +176,29 @@ def test_monthly_totals_include_an_empty_month(company_db):
     ]
 
 
+def test_discounts_by_department_follow_page_filters(company_db):
+    sale = importer.read_sales(importer.INPUT_FILE)[0].copy()
+    sale.update(Sale_ID="FIX-DISCOUNT", Product_or_Service="Test valve", Quantity="1",
+                Unit_Price_EUR="100.00", Gross_Sales_EUR="100.00", Net_Sales_EUR="90.00")
+    with importer.INPUT_FILE.open("a", encoding="utf-8", newline="") as export:
+        csv.DictWriter(export, fieldnames=importer.SOURCE_COLUMNS, delimiter="\t").writerow(sale)
+    importer.run_pipeline()
+
+    app = AppTest.from_file(str(PAGE), default_timeout=20).run()
+
+    def discount_table():
+        assert not app.exception
+        return next(table.value for table in app.dataframe if "Recorded discount" in table.value)
+
+    assert discount_table().set_index("Department")["Recorded discount"].to_dict() == {
+        "Plumbing": 11.86, "Woodwork": 4.59, "Firefighting": 0.0,
+    }
+    app.selectbox(key="company_product").select("Test valve").run()
+    assert discount_table().to_dict("records") == [
+        {"Department": "Plumbing", "Gross sales": 100.0, "Net sales": 90.0, "Recorded discount": 10.0}
+    ]
+
+
 def test_page_displays_last_import_time_on_reload(company_db):
     app = AppTest.from_file(str(PAGE), default_timeout=20).run()
     with closing(sqlite3.connect(company_db)) as db:
