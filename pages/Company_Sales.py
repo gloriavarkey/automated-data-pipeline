@@ -138,9 +138,15 @@ def data_quality(sales):
         detail["Expected (EUR)"] = detail["Expected cents"] / 100
         detail["Difference (EUR)"] = (detail["Recorded cents"] - detail["Expected cents"]) / 100
         columns.extend(["Recorded (EUR)", "Expected (EUR)", "Difference (EUR)"])
-    st.dataframe(detail[columns + ["Original warning"]], hide_index=True,
+    report = detail[columns + ["Original warning"]]
+    st.dataframe(report, hide_index=True,
                  column_config={c: st.column_config.NumberColumn(format="€%.2f")
                                 for c in columns if c.endswith("(EUR)")})
+    st.download_button(
+        "Download selected review issues",
+        report.to_csv(index=False, float_format="%.2f").encode("utf-8-sig"),
+        file_name="selected_review_issues.csv", mime="text/csv", on_click="ignore",
+    )
 
 
 def main():

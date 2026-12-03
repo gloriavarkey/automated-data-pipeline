@@ -6,10 +6,12 @@ import subprocess
 import sys
 from contextlib import closing
 from datetime import UTC, date, datetime
+from io import StringIO
 from pathlib import Path
 from shutil import copyfile
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import company_analytics as analytics
@@ -239,6 +241,38 @@ def test_warning_drilldown_preserves_the_recorded_amount(company_db):
         assert detail["Sale ID"].tolist() == ["FIX-03"]
         assert detail["Recorded (EUR)"].iloc[0] == pytest.approx(recorded)
         assert detail["Expected (EUR)"].iloc[0] == pytest.approx(expected)
+
+
+def test_download_selected_review_issues(company_db, monkeypatch):
+    downloads = {}
+    download_button = st.download_button
+
+    def capture_download(label, data, **options):
+        downloads[options["file_name"]] = data
+        return download_button(label, data, **options)
+
+    def review_rows():
+        payload = downloads["selected_review_issues.csv"].decode("utf-8-sig")
+        return list(csv.DictReader(StringIO(payload)))
+
+    monkeypatch.setattr(st, "download_button", capture_download)
+    app = AppTest.from_file(str(PAGE), default_timeout=20).run()
+    app.multiselect(key="company_depts").set_value(["Woodwork"]).run()
+    assert not app.exception
+    assert [(row["Sale ID"], row["Issue"]) for row in review_rows()] == [
+        ("FIX-03", "Gross sales mismatch"),
+        ("FIX-03", "Missing customer ID"),
+        ("FIX-03", "Net sales mismatch"),
+    ]
+
+    app.selectbox(key="company_warning_choice").select("Net sales mismatch").run()
+    assert not app.exception
+    row, = review_rows()
+    assert row["Sale ID"] == "FIX-03"
+    assert row["Issue"] == "Net sales mismatch"
+    assert (row["Recorded (EUR)"], row["Expected (EUR)"], row["Difference (EUR)"]) == (
+        "87.15", "87.18", "-0.03",
+    )
 
 
 def test_page_filters_update_finance_payments_and_quality_together(company_db):
